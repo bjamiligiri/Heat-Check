@@ -378,6 +378,37 @@ async function fetchOpenMeteoSegment(params: {
 
 const app = express();
 app.disable('x-powered-by');
+// Keep browser-visible API responses out of shared caches and prevent MIME sniffing.
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+// Per-instance limits bound public model usage before parsing potentially large bodies.
+// They complement, rather than replace, a restricted API key and cloud quotas.
+let extractionWindowStarted = Date.now();
+let extractionRequests = 0;
+let activeExtractions = 0;
+app.post('/api/extract-label', (_req, res, next) => {
+  const now = Date.now();
+  if (now - extractionWindowStarted >= 60_000) {
+    extractionWindowStarted = now;
+    extractionRequests = 0;
+  }
+  if (extractionRequests >= 20 || activeExtractions >= 4) {
+    res.setHeader('Retry-After', '60');
+    res.status(429).json({ errorCode: 'RATE_LIMITED', message: 'The scanner is busy. Please try again shortly.' });
+    return;
+  }
+  extractionRequests += 1;
+  activeExtractions += 1;
+  let released = false;
+  const release = () => { if (!released) { released = true; activeExtractions -= 1; } };
+  res.once('finish', release);
+  res.once('close', release);
+  next();
+});
 app.use(express.json({ limit: '16mb' }));
 
 app.get('/api/health', (_req: Request, res: Response) => {
@@ -993,6 +1024,16 @@ app.post('/api/extract-label', async (req: Request, res: Response) => {
         return;
       }
 
+      // Validate actual image signatures as well as the caller-provided MIME type.
+      const validBase64 = /^[A-Za-z0-9+/]+={0,2}$/.test(strippedBase64) && strippedBase64.length % 4 === 0;
+      const bytes = validBase64 ? Buffer.from(strippedBase64, 'base64') : Buffer.alloc(0);
+      const jpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      const png = bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+      const webp = bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+      if (!validBase64 || !(mimeType === 'image/jpeg' && jpeg || mimeType === 'image/png' && png || mimeType === 'image/webp' && webp)) {
+        res.status(400).json({ errorCode: 'INVALID_IMAGE_PAYLOAD', message: `Photo ${i + 1} does not match its image format.` });
+        return;
+      }
       validImages.push({
         data: strippedBase64,
         mimeType,
@@ -1154,7 +1195,8 @@ app.post('/api/extract-label', async (req: Request, res: Response) => {
       return;
     }
 
-    console.error('[extract-label] error:', code || rawStatus, msg.slice(0, 200));
+    // Do not log upstream messages, prompts, or uploaded medicine images.
+    console.error('[extract-label] request failed:', rawStatus);
     res.status(502).json({
       errorCode: 'EXTRACTION_FAILED',
       message: 'Live Gemini extraction failed. You can retry or explicitly load Sample Mode.',

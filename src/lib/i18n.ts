@@ -372,7 +372,7 @@ const EN: TranslationCopy = {
     'Review estimated days outside the limit, compare storage spots, and copy a plain-language report for a pharmacist.',
   aboutTitle: 'About Heat-Check',
   aboutCredit:
-    'Heat-Check is a health-track prototype created by J. Bhanu Chandra for Gemini 4 Sprints – Hyderabad, December 2026. Built with Google AI Studio and Gemini; weather data from Open-Meteo.',
+    'Heat-Check is an independent health-track prototype developed by J. Bhanu Chandra for Gemini 4 Sprints – Hyderabad, December 2026. Label extraction uses Gemini; weather data is provided by Open-Meteo.',
   aboutWhyMatters:
     'Why it matters: Everyday places like warm bedrooms, kitchens, bags, and parked cars can heat up beyond printed storage limits, and most people have no thermometer history to check afterward.',
   aboutLimitationsTitle: 'Important limitations',
@@ -778,7 +778,7 @@ const HI: TranslationCopy = {
     'सीमा से बाहर अनुमानित दिन देखें, अलग-अलग जगहों की तुलना करें, और फ़ार्मासिस्ट के लिए सरल रिपोर्ट कॉपी करें।',
   aboutTitle: 'Heat-Check के बारे में',
   aboutCredit:
-    'Heat-Check एक हेल्थ-ट्रैक प्रोटोटाइप है जिसे J. Bhanu Chandra ने Gemini 4 Sprints – Hyderabad, December 2026 के लिए बनाया है। इसे Google AI Studio और Gemini के साथ बनाया गया है; मौसम डेटा Open-Meteo से प्राप्त है।',
+    'Heat-Check एक स्वतंत्र हेल्थ-ट्रैक प्रोटोटाइप है जिसे J. Bhanu Chandra ने Gemini 4 Sprints – Hyderabad, December 2026 के लिए विकसित किया है। लेबल पढ़ने के लिए Gemini और मौसम डेटा के लिए Open-Meteo का उपयोग किया जाता है।',
   aboutWhyMatters:
     'यह क्यों ज़रूरी है: गर्म कमरे, रसोई, बैग और पार्क की हुई कार जैसी रोज़मर्रा की जगहों का तापमान छपी हुई सीमा से अधिक हो सकता है, और बाद में जाँचने के लिए अक्सर थर्मामीटर का रिकॉर्ड नहीं होता।',
   aboutLimitationsTitle: 'महत्वपूर्ण सीमाएँ',
