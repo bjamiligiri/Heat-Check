@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Warm-white clinical porcelain palette + deep navy + cobalt + thermal amber */
+  --color-canvas: #faf9f6;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f2f1ec;
+  --color-ink: #0f1e36;
+  --color-ink-secondary: #34445c;
+  --color-ink-muted: #5c6b80;
+  --color-rule: #e4e2da;
+  --color-rule-strong: #cfccc1;
+  --color-cobalt: #1d4ed8;
+  --color-cobalt-hover: #1e40af;
+  --color-cobalt-soft: #eef4ff;
+  --color-amber: #c26605;
+  --color-amber-bright: #f59e0b;
+  --color-amber-soft: #fef8ec;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+  --color-navy: #0f1e36;
+  --color-navy-surface: #162947;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  :lang(hi) {
+    line-height: 1.65;
+  }
+
+  button:not(:disabled),
+  a[href],
+  label[for],
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-cobalt);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.hc-card {
+  box-shadow:
+    0 1px 2px rgba(15, 30, 54, 0.04),
+    0 8px 24px -8px rgba(15, 30, 54, 0.05);
+}
+
+.hc-hero-navy {
+  background:
+    radial-gradient(ellipse 80% 100% at 100% 0%, rgba(29, 78, 216, 0.28) 0%, transparent 62%),
+    radial-gradient(ellipse 60% 80% at 0% 100%, rgba(245, 158, 11, 0.14) 0%, transparent 55%),
+    linear-gradient(150deg, #0f1e36 0%, #122544 100%);
+  box-shadow: 0 18px 42px -18px rgba(15, 30, 54, 0.38);
+}
+
+.hc-scan-backdrop {
+  background:
+    radial-gradient(ellipse 70% 80% at 92% 10%, rgba(29, 78, 216, 0.06) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 60% at 8% 95%, rgba(245, 158, 11, 0.06) 0%, transparent 65%),
+    var(--color-canvas);
+}
+
+@keyframes hc-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hc-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hc-shimmer-x {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+
+.animate-hc-enter {
+  animation: hc-enter 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hc-enter-delay {
+  animation: hc-enter 400ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.animate-hc-fade {
+  animation: hc-fade-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hc-scan-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.hc-scan-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: hc-shimmer-x 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hc-enter,
+  .animate-hc-enter-delay,
+  .animate-hc-fade,
+  .hc-scan-bar::after {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}

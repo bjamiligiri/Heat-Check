@@ -1,0 +1,6 @@
+{
+  "name": "Heat-Check",
+  "description": "Scan medicine packaging labels with Gemini Vision to confirm printed storage instructions, temperature limits, and expiry dates in English and Hindi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
