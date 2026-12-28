@@ -38,6 +38,8 @@ export default function App() {
   const [exposureSessionKey, setExposureSessionKey] = useState<number>(0);
 
   const [isExtracting, setIsExtracting] = useState(false);
+  const [extractionElapsedSec, setExtractionElapsedSec] = useState(0);
+  const [cancelledNotice, setCancelledNotice] = useState(false);
   const [isLoadingSamples, setIsLoadingSamples] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<ApiErrorInfo | null>(null);
@@ -75,6 +77,21 @@ export default function App() {
   }, [lang]);
 
   useEffect(() => {
+    if (!isExtracting) {
+      setExtractionElapsedSec(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setExtractionElapsedSec(0);
+    const intervalId = window.setInterval(() => {
+      setExtractionElapsedSec(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [isExtracting]);
+
+  useEffect(() => {
     return () => {
       abortRef.current?.abort();
       photosRef.current.forEach(revokePhotoPreview);
@@ -84,6 +101,7 @@ export default function App() {
   const handleAddFiles = async (files: FileList | File[], source: 'upload' | 'camera') => {
     setLocalError(null);
     setApiError(null);
+    setCancelledNotice(false);
 
     const list = Array.from(files);
     const remaining = MAX_PHOTOS - photos.length;
@@ -129,6 +147,7 @@ export default function App() {
     });
     setLocalError(null);
     setApiError(null);
+    setCancelledNotice(false);
   };
 
   const handleClearTray = () => {
@@ -136,11 +155,13 @@ export default function App() {
     setPhotos([]);
     setLocalError(null);
     setApiError(null);
+    setCancelledNotice(false);
   };
 
   const handleLoadSamplePhotos = async () => {
     setLocalError(null);
     setApiError(null);
+    setCancelledNotice(false);
     setIsLoadingSamples(true);
     try {
       const samples = await loadSamplePackagingPhotos();
@@ -169,20 +190,24 @@ export default function App() {
       return;
     }
 
-    setLocalError(null);
-    setApiError(null);
-    setIsExtracting(true);
-
+    abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
 
+    setLocalError(null);
+    setApiError(null);
+    setCancelledNotice(false);
+    setIsExtracting(true);
+
     try {
       const result = await extractLabelWithGemini(photos, lang, controller.signal);
+      if (abortRef.current !== controller) return;
       setDraft(result);
       setEditedFields(new Set());
       setConfirmed(null);
       goToStep('confirm');
     } catch (err: unknown) {
+      if (abortRef.current !== controller) return;
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
       }
@@ -196,8 +221,10 @@ export default function App() {
         });
       }
     } finally {
-      setIsExtracting(false);
-      abortRef.current = null;
+      if (abortRef.current === controller) {
+        setIsExtracting(false);
+        abortRef.current = null;
+      }
     }
   };
 
@@ -205,6 +232,7 @@ export default function App() {
     abortRef.current?.abort();
     abortRef.current = null;
     setIsExtracting(false);
+    setCancelledNotice(true);
   };
 
   const handleUpdateDraftField = <K extends keyof ExtractedLabel>(
@@ -239,6 +267,7 @@ export default function App() {
     setConfirmed(null);
     setLocalError(null);
     setApiError(null);
+    setCancelledNotice(false);
     setExposureSessionKey((k) => k + 1);
     goToStep('scan');
   };
@@ -356,6 +385,8 @@ export default function App() {
             maxPhotos={MAX_PHOTOS}
             lang={lang}
             isExtracting={isExtracting}
+            extractionElapsedSec={extractionElapsedSec}
+            cancelledNotice={cancelledNotice}
             isLoadingSamples={isLoadingSamples}
             localError={localError}
             apiError={apiError}

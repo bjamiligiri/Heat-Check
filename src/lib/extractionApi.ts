@@ -8,17 +8,36 @@ export class ExtractionApiError extends Error {
   }
 }
 
+export const CLIENT_EXTRACT_TIMEOUT_MS = 52_000;
+
 export async function extractLabelWithGemini(
   photos: LabelPhoto[],
   lang: Language,
   signal?: AbortSignal
 ): Promise<ExtractedLabel> {
+  const combinedController = new AbortController();
+  let didTimeout = false;
+
+  const onCallerAbort = () => {
+    combinedController.abort(signal?.reason);
+  };
+
+  if (signal?.aborted) {
+    throw new DOMException('Extraction cancelled by user.', 'AbortError');
+  }
+  signal?.addEventListener('abort', onCallerAbort, { once: true });
+
+  const timeoutId = globalThis.setTimeout(() => {
+    didTimeout = true;
+    combinedController.abort(new Error('CLIENT_TIMEOUT'));
+  }, CLIENT_EXTRACT_TIMEOUT_MS);
+
   let response: Response;
   try {
     response = await fetch('/api/extract-label', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      signal,
+      signal: combinedController.signal,
       body: JSON.stringify({
         lang,
         images: photos.map((p) => ({
@@ -29,14 +48,32 @@ export async function extractLabelWithGemini(
       }),
     });
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      throw err;
+    if (didTimeout) {
+      throw new ExtractionApiError({
+        errorCode: 'CLIENT_TIMEOUT',
+        message:
+          lang === 'hi'
+            ? 'लेबल पढ़ने में उम्मीद से ज़्यादा समय लगा। आपकी फ़ोटो सुरक्षित हैं — कृपया फिर से प्रयास करें।'
+            : 'Reading the label timed out before the server responded. Your photos are still ready—please retry.',
+        status: 504,
+      });
+    }
+    if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+      throw err instanceof DOMException
+        ? err
+        : new DOMException('Extraction cancelled by user.', 'AbortError');
     }
     throw new ExtractionApiError({
       errorCode: 'NETWORK_ERROR',
-      message: 'Could not reach the extraction server. Check your connection and retry.',
+      message:
+        lang === 'hi'
+          ? 'एक्सट्रैक्शन सर्वर से संपर्क नहीं हो सका। अपना कनेक्शन जाँचें और फिर से प्रयास करें।'
+          : 'Could not reach the extraction server. Check your connection and retry.',
       status: 0,
     });
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', onCallerAbort);
   }
 
   let payload: Record<string, unknown> = {};

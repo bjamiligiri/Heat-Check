@@ -18,6 +18,8 @@ interface ScanStepProps {
   maxPhotos: number;
   lang: Language;
   isExtracting: boolean;
+  extractionElapsedSec: number;
+  cancelledNotice: boolean;
   isLoadingSamples: boolean;
   localError: string | null;
   apiError: ApiErrorInfo | null;
@@ -80,6 +82,8 @@ export function ScanStep({
   maxPhotos,
   lang,
   isExtracting,
+  extractionElapsedSec,
+  cancelledNotice,
   isLoadingSamples,
   localError,
   apiError,
@@ -311,15 +315,29 @@ export function ScanStep({
                   isExtracting ? 'hc-scan-bar' : ''
                 }`}
               >
-                <span>{isExtracting ? copy.extracting : copy.extractCta}</span>
+                <span>
+                  {isExtracting
+                    ? `${copy.extracting}${extractionElapsedSec > 0 ? ` · ${extractionElapsedSec}s` : ''}`
+                    : copy.extractCta}
+                </span>
                 {!isExtracting && <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />}
               </button>
 
               {isExtracting ? (
                 <div className="mt-4 flex items-start justify-between gap-3">
-                  <p className="text-xs text-ink-secondary leading-relaxed min-w-0">
-                    {copy.extractingNote}
-                  </p>
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-mono text-[11px] font-medium text-cobalt tabular-nums">
+                      {copy.extractingElapsed(extractionElapsedSec)}
+                    </p>
+                    <p className="text-xs text-ink-secondary leading-relaxed">
+                      {extractionElapsedSec >= 15
+                        ? copy.extractingSlowHint
+                        : copy.extractingNote}
+                    </p>
+                    <p className="text-[11px] text-ink-muted leading-snug">
+                      {copy.extractingTimeoutHint}
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={onCancelExtract}
@@ -332,6 +350,23 @@ export function ScanStep({
                 <div className="mt-4 flex items-start gap-2.5 text-xs text-ink-muted leading-relaxed">
                   <ShieldCheck className="w-4 h-4 text-cobalt shrink-0 mt-0.5" aria-hidden="true" />
                   <p className="min-w-0">{copy.privacyLine}</p>
+                </div>
+              )}
+
+              {!isExtracting && cancelledNotice && !apiError && (
+                <div
+                  role="status"
+                  className="mt-4 rounded-lg border border-rule-strong bg-canvas px-3.5 py-3 text-xs text-ink-secondary leading-relaxed flex items-start justify-between gap-3"
+                >
+                  <span className="min-w-0">{copy.extractCancelledNote}</span>
+                  <button
+                    type="button"
+                    onClick={onExtract}
+                    className="shrink-0 inline-flex items-center gap-1 font-semibold text-cobalt hover:underline whitespace-nowrap"
+                  >
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                    {copy.retryCta}
+                  </button>
                 </div>
               )}
 
@@ -354,10 +389,13 @@ export function ScanStep({
                     {apiError.status ? ` (HTTP ${apiError.status})` : ''}
                   </p>
                   <p className="mt-1 text-xs text-danger/90 leading-relaxed break-words">
-                    {apiError.message}
+                    {apiError.errorCode === 'EXTRACTION_TIMEOUT' ||
+                    apiError.errorCode === 'CLIENT_TIMEOUT'
+                      ? copy.extractTimeoutError
+                      : apiError.message}
                   </p>
-                  <p className="mt-2 text-[11px] text-ink-secondary leading-relaxed">
-                    {copy.sampleNoSubstitution}
+                  <p className="mt-1.5 text-[11px] text-ink-secondary leading-relaxed">
+                    {copy.extractRetryHint} {copy.sampleNoSubstitution}
                   </p>
                   <button
                     type="button"

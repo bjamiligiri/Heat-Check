@@ -54,6 +54,12 @@ export interface TranslationCopy {
   extractCta: string;
   extracting: string;
   extractingNote: string;
+  extractingElapsed: (seconds: number) => string;
+  extractingTimeoutHint: string;
+  extractingSlowHint: string;
+  extractCancelledNote: string;
+  extractTimeoutError: string;
+  extractRetryHint: string;
   cancelExtract: string;
   sampleSectionTitle: string;
   sampleSectionDesc: string;
@@ -394,6 +400,14 @@ const EN: TranslationCopy = {
   extracting: 'Reading label…',
   extractingNote:
     'Sending photos to Gemini for structured extraction. Heat-Check does not retain your images.',
+  extractingElapsed: (seconds) => `${seconds}s elapsed`,
+  extractingTimeoutHint: 'Stops automatically after 45s so you can retry.',
+  extractingSlowHint: 'Still waiting on Gemini — you can cancel anytime and retry.',
+  extractCancelledNote:
+    'Extraction cancelled. Your photos are still in the tray and no demo data was substituted.',
+  extractTimeoutError:
+    'Reading the label took too long and was stopped. Your photos are still ready—please retry.',
+  extractRetryHint: 'Your photos are still in the tray. Check your connection and retry anytime.',
   cancelExtract: 'Cancel',
   sampleSectionTitle: 'Sample mode',
   sampleSectionDesc:
@@ -800,6 +814,14 @@ const HI: TranslationCopy = {
   extracting: 'लेबल पढ़ा जा रहा है…',
   extractingNote:
     'संरचित पाठ निकालने के लिए फ़ोटो Gemini को भेजी जा रही हैं। Heat-Check इन्हें सहेजता नहीं है।',
+  extractingElapsed: (seconds) => `${seconds} सेकंड हुए`,
+  extractingTimeoutHint: '45 सेकंड बाद यह अपने-आप रुक जाएगा ताकि आप फिर से प्रयास कर सकें।',
+  extractingSlowHint: 'अभी भी Gemini की प्रतीक्षा है — आप कभी भी रद्द करके फिर से प्रयास कर सकते हैं।',
+  extractCancelledNote:
+    'एक्सट्रैक्शन रद्द कर दिया गया। आपकी फ़ोटो सुरक्षित हैं और कोई डेमो डेटा नहीं जोड़ा गया।',
+  extractTimeoutError:
+    'लेबल पढ़ने में बहुत समय लगा और अनुरोध रोक दिया गया। आपकी फ़ोटो सुरक्षित हैं — कृपया फिर से प्रयास करें।',
+  extractRetryHint: 'आपकी फ़ोटो ट्रे में सुरक्षित हैं। आप कभी भी फिर से प्रयास कर सकते हैं।',
   cancelExtract: 'रद्द करें',
   sampleSectionTitle: 'सैंपल मोड',
   sampleSectionDesc:

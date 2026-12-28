@@ -13,6 +13,7 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BASE64_LENGTH = 5_500_000; // ~4 MB binary image
 const GEMINI_MODEL = 'gemini-helium';
+const GEMINI_TIMEOUT_MS = 45_000;
 
 interface ImagePayload {
   data: string;
@@ -48,7 +49,11 @@ function getGeminiClient(): GoogleGenAI {
   }
   return new GoogleGenAI({
     apiKey,
-    httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    httpOptions: {
+      headers: { 'User-Agent': 'aistudio-build' },
+      timeout: GEMINI_TIMEOUT_MS,
+      retryOptions: { attempts: 1 },
+    },
   });
 }
 
@@ -1079,20 +1084,81 @@ app.post('/api/extract-label', async (req: Request, res: Response) => {
       text: `Analyze ${validImages.length} label photo(s) from the same product and extract the exact JSON schema fields. Keep missing, obscured, or unprinted values strictly null.`,
     });
 
-    const interaction = await ai.interactions.create({
-      model: GEMINI_MODEL,
-      input: inputBlocks,
-      system_instruction: systemInstruction,
-      generation_config: {
-        thinking_level: 'low',
-      },
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: buildExtractionSchema(),
-      },
-      store: false,
-    });
+    const upstreamController = new AbortController();
+    let timedOut = false;
+    let clientDisconnected = false;
+
+    const timeoutTimer = setTimeout(() => {
+      timedOut = true;
+      upstreamController.abort(new Error('GEMINI_TIMEOUT'));
+    }, GEMINI_TIMEOUT_MS);
+
+    const onClientDisconnect = () => {
+      if (!res.writableEnded) {
+        clientDisconnected = true;
+        upstreamController.abort(new Error('CLIENT_DISCONNECTED'));
+      }
+    };
+    const onRequestAborted = () => {
+      clientDisconnected = true;
+      upstreamController.abort(new Error('CLIENT_ABORTED'));
+    };
+
+    res.once('close', onClientDisconnect);
+    req.once('aborted', onRequestAborted);
+
+    if (req.destroyed || res.writableEnded) {
+      clearTimeout(timeoutTimer);
+      res.removeListener('close', onClientDisconnect);
+      req.removeListener('aborted', onRequestAborted);
+      return;
+    }
+
+    let interaction;
+    try {
+      interaction = await ai.interactions.create(
+        {
+          model: GEMINI_MODEL,
+          input: inputBlocks,
+          system_instruction: systemInstruction,
+          generation_config: {
+            thinking_level: 'minimal',
+          },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: buildExtractionSchema(),
+          },
+          automatic_continuation: false,
+          store: false,
+        },
+        {
+          timeout_ms: GEMINI_TIMEOUT_MS,
+          retries: { strategy: 'none' },
+          maxRetries: 0,
+          signal: upstreamController.signal,
+        }
+      );
+    } catch (callErr: unknown) {
+      if (clientDisconnected) {
+        return;
+      }
+      if (timedOut) {
+        const err = new Error('EXTRACTION_TIMEOUT');
+        (err as Error & { statusCode?: number; code?: string }).statusCode = 504;
+        (err as Error & { statusCode?: number; code?: string }).code = 'EXTRACTION_TIMEOUT';
+        throw err;
+      }
+      throw callErr;
+    } finally {
+      clearTimeout(timeoutTimer);
+      res.removeListener('close', onClientDisconnect);
+      req.removeListener('aborted', onRequestAborted);
+    }
+
+    if (clientDisconnected || res.writableEnded) {
+      return;
+    }
 
     const rawOutput = interaction.output_text;
     if (!rawOutput || typeof rawOutput !== 'string') {
@@ -1170,6 +1236,15 @@ app.post('/api/extract-label', async (req: Request, res: Response) => {
     const code = errorObj?.code || '';
     const msg = errorObj?.message || 'Unexpected extraction error';
     const rawStatus = errorObj?.statusCode || errorObj?.status || 500;
+
+    if (code === 'EXTRACTION_TIMEOUT' || rawStatus === 504 || /timeout|timed out/i.test(msg)) {
+      res.status(504).json({
+        errorCode: 'EXTRACTION_TIMEOUT',
+        message:
+          'Reading the label took longer than 45 seconds and was stopped. Your photos are still ready—please retry.',
+      });
+      return;
+    }
 
     if (code === 'GEMINI_API_KEY_MISSING') {
       res.status(503).json({
